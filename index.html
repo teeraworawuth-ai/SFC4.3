@@ -1,0 +1,689 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart Food Cost 2.8.2 - Clone System Final</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;600&display=swap" rel="stylesheet">
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-database-compat.js"></script>
+    <style>
+        body { font-family: 'Kanit', sans-serif; background-color: #f8fafc; }
+        .card-custom { background: white; border-radius: 1.5rem; box-shadow: 0 4px 6px rgba(0,0,0,0.05); border: 1px solid #e2e8f0; }
+        .smart-panel { background: #0f172a; color: white; border-radius: 2rem; }
+        .hidden-section { display: none !important; }
+        .loading-overlay { position: fixed; inset: 0; background: rgba(255,255,255,0.95); display: flex; flex-direction: column; justify-content: center; align-items: center; z-index: 1000; }
+        .search-results-box { position: absolute; z-index: 100; width: 100%; background: white; border-radius: 1rem; box-shadow: 0 10px 25px rgba(0,0,0,0.1); border: 1px solid #e2e8f0; max-height: 250px; overflow-y: auto; margin-top: 5px; }
+        .search-item { padding: 12px 15px; cursor: pointer; border-bottom: 1px solid #f1f5f9; color: #334155; }
+        .search-item:hover { background-color: #f0fdf4; color: #16a34a; }
+        .badge-cat { font-size: 9px; padding: 2px 6px; border-radius: 6px; background: #f1f5f9; color: #64748b; font-weight: bold; }
+        input::-webkit-outer-spin-button, input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+        .custom-scrollbar::-webkit-scrollbar { width: 6px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+        .clone-active { border-color: #f59e0b !important; background-color: #fffbeb !important; }
+    </style>
+</head>
+<body class="p-4 lg:p-10">
+
+<div id="loading" class="loading-overlay">
+    <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mb-4"></div>
+    <p id="loading-text" class="text-blue-600 font-bold">กำลังเชื่อมต่อ Cloud...</p>
+</div>
+
+<div id="auth-section" class="max-w-md mx-auto mt-10 hidden-section">
+    <div class="card-custom p-8 text-center shadow-xl border-t-8 border-blue-600">
+        <h1 class="text-3xl font-bold text-blue-600 mb-2">Smart Food Cost 2.0</h1>
+        <p class="text-gray-400 mb-8 italic">Cloud Database System</p>
+        <div class="space-y-4 text-left">
+            <div><label class="text-[10px] font-bold text-gray-400 ml-2 uppercase">Username</label><input id="auth-username" type="text" placeholder="ชื่อผู้ใช้" class="w-full p-4 border rounded-2xl outline-none focus:ring-2 focus:ring-blue-500 bg-gray-50"></div>
+            <div><label class="text-[10px] font-bold text-gray-400 ml-2 uppercase">PIN (4-Digits)</label><input id="auth-pin" type="password" maxlength="4" placeholder="รหัส 4 ตัว" class="w-full p-4 border rounded-2xl outline-none focus:ring-2 focus:ring-blue-500 bg-gray-50 text-center text-2xl tracking-widest"></div>
+            <div class="pt-4 space-y-3">
+                <button onclick="handleLogin()" class="w-full bg-blue-600 text-white font-bold py-4 rounded-2xl hover:bg-blue-700 shadow-lg text-lg">เข้าสู่ระบบ</button>
+                <button onclick="handleRegister()" class="w-full py-2 text-blue-400 font-medium hover:underline text-sm text-center block">สมัครสมาชิกใหม่</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="store-section" class="max-w-4xl mx-auto hidden-section">
+    <div class="flex justify-between items-center mb-8"><h2 class="text-3xl font-bold text-gray-800">เลือกจัดการร้านค้า</h2><button onclick="logout()" class="text-red-500 font-bold">ออกจากระบบ</button></div>
+    <div id="store-list" class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-10"></div>
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div class="card-custom p-6 bg-blue-50 border-dashed border-2 border-blue-200">
+            <h3 class="font-bold text-blue-600 mb-4 uppercase text-xs">➕ เพิ่มร้านค้าใหม่</h3>
+            <div class="flex gap-2"><input id="new-store-name" type="text" placeholder="ชื่อร้านใหม่..." class="flex-1 p-4 border rounded-2xl outline-none shadow-sm"><button onclick="createNewStore()" class="bg-blue-600 text-white px-6 py-4 rounded-2xl font-bold hover:bg-blue-700 shadow-md">เพิ่ม</button></div>
+        </div>
+        <div class="card-custom p-6 bg-purple-50 border-dashed border-2 border-purple-200">
+            <h3 class="font-bold text-purple-600 mb-4 uppercase text-xs">👯 คัดลอกข้อมูลจากร้านอื่น</h3>
+            <div class="space-y-2">
+                <input id="clone-store-name" type="text" placeholder="ชื่อร้านที่จะสร้างใหม่..." class="w-full p-3 border rounded-xl outline-none shadow-sm mb-2">
+                <div class="flex gap-2">
+                    <select id="source-store-select" class="flex-1 p-3 border rounded-xl outline-none bg-white text-sm"></select>
+                    <button onclick="cloneStore()" class="bg-purple-600 text-white px-6 py-3 rounded-xl font-bold hover:bg-purple-700 shadow-md text-sm">คัดลอก</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="app-section" class="max-w-7xl mx-auto hidden-section">
+    <header class="mb-8 border-b pb-4 flex justify-between items-center">
+        <div>
+            <h1 class="text-2xl font-bold text-blue-600">Smart Food Cost <span id="header-shop-name" class="text-gray-400 font-light ml-2"></span></h1>
+            <span class="text-[10px] bg-green-100 text-green-600 px-3 py-1 rounded-full font-bold">● v2.8.2 Cloud Active</span>
+        </div>
+        <button onclick="backToStores()" class="bg-gray-100 px-4 py-2 rounded-xl text-xs font-bold">สลับร้านค้า</button>
+    </header>
+
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+        <div class="lg:col-span-4">
+            <section class="card-custom p-6 sticky top-4">
+                <h2 class="text-xl font-bold mb-6 flex items-center gap-2">📦 คลังวัตถุดิบ</h2>
+                <div class="space-y-3 mb-6">
+                    <input type="hidden" id="inv-id">
+                    <input id="inv-name" type="text" placeholder="ชื่อวัตถุดิบ" class="w-full p-3 border rounded-xl outline-none focus:ring-2 focus:ring-blue-500">
+                    <div class="grid grid-cols-2 gap-2"><input id="inv-price" type="number" placeholder="ราคา (฿)" class="p-3 border rounded-xl"><input id="inv-size" type="number" placeholder="ปริมาณรวม" class="p-3 border rounded-xl"></div>
+                    <div class="grid grid-cols-2 gap-2"><input id="inv-unit" type="text" placeholder="หน่วย" class="p-3 border rounded-xl"><input id="inv-cat" type="text" list="cat-list-inv" placeholder="หมวดหมู่" class="p-3 border rounded-xl"><datalist id="cat-list-inv"></datalist></div>
+                    <button onclick="saveInventory()" id="btn-inv-main" class="w-full bg-blue-600 text-white font-bold py-3 rounded-xl shadow-md">บันทึกเข้าคลัง</button>
+                    <button id="btn-inv-cancel" onclick="cancelInvEdit()" class="hidden w-full bg-gray-400 text-white py-2 rounded-xl mt-1">ยกเลิกแก้ไข</button>
+                </div>
+                <div class="flex gap-2 mb-4">
+                    <select id="filter-inv-cat" onchange="renderInventoryUI()" class="w-1/2 p-2 text-[10px] border rounded-lg bg-gray-50 outline-none"></select>
+                    <input id="search-inv" type="text" oninput="renderInventoryUI()" placeholder="ค้นชื่อ..." class="w-1/2 p-2 text-[10px] border rounded-lg outline-none">
+                </div>
+                <div id="inventory-list" class="space-y-2 max-h-[350px] overflow-y-auto pr-2 custom-scrollbar"></div>
+            </section>
+        </div>
+
+        <div class="lg:col-span-8 space-y-8">
+            <section id="menu-section-card" class="card-custom p-6 border-t-4 border-green-500 transition-all">
+                <div class="flex justify-between items-start mb-6">
+                    <div class="w-full md:w-2/3">
+                        <input type="hidden" id="editing-recipe-id">
+                        <input id="menu-name" type="text" placeholder="ชื่อเมนูอาหาร..." class="text-2xl font-bold border-b-2 border-green-500 outline-none pb-1 w-full bg-transparent">
+                        <input id="menu-cat" type="text" list="cat-list-menu" placeholder="หมวดหมู่เมนู" class="text-[10px] text-gray-400 mt-1 outline-none border-none bg-transparent">
+                        <datalist id="cat-list-menu"></datalist>
+                    </div>
+                    <button onclick="clearMenuUI()" class="text-xs text-red-400 hover:underline">ล้างหน้าจอ</button>
+                </div>
+
+                <div class="bg-gray-50 p-4 rounded-2xl flex flex-col md:flex-row gap-3 items-end mb-6 border relative">
+                    <div class="flex-1 w-full relative">
+                        <label class="text-[10px] font-bold text-gray-400 uppercase">เลือกส่วนผสม</label>
+                        <div class="flex gap-2">
+                            <select id="filter-ing-cat-menu" onchange="showIngSuggestions()" class="w-1/3 p-3 text-xs border rounded-xl outline-none bg-white"></select>
+                            <input id="ing-search-input" type="text" onfocus="showIngSuggestions()" oninput="showIngSuggestions()" placeholder="ค้นหาวัตถุดิบ..." class="w-2/3 p-3 border rounded-xl bg-white outline-none">
+                        </div>
+                        <div id="ing-suggestions" class="hidden search-results-box custom-scrollbar"></div>
+                        <input type="hidden" id="selected-ing-id">
+                    </div>
+                    <div class="w-full md:w-32"><label class="text-[10px] font-bold text-gray-400 uppercase">ปริมาณ</label><input id="input-qty" type="number" class="w-full p-3 border rounded-xl outline-none"></div>
+                    <button onclick="addIngToMenu()" class="bg-green-600 text-white px-8 py-3 rounded-xl font-bold text-xl">+</button>
+                </div>
+
+                <table class="w-full mb-6 text-sm">
+                    <thead class="text-gray-400 text-[10px] uppercase border-b text-left">
+                        <tr><th class="py-2">ส่วนผสม</th><th class="text-right py-2">ปริมาณ</th><th class="text-right py-2">ต้นทุน (฿)</th><th class="text-center py-2">ลบ</th></tr>
+                    </thead>
+                    <tbody id="menu-tbody"></tbody>
+                </table>
+
+                <div class="grid grid-cols-2 md:grid-cols-4 gap-3 p-4 bg-blue-50 rounded-2xl border border-blue-100 mb-6 text-center relative">
+                    <div id="clone-notice" class="hidden col-span-full bg-orange-100 text-orange-700 p-2 rounded-lg text-[10px] flex items-center gap-2 mb-2 text-left">
+                        <span class="font-bold">✨ โหมดโคลนเมนู:</span> เปลี่ยนชื่อเมนูและปรับราคาหน้าร้านเพื่อคำนวณปริมาณใหม่อัตโนมัติ
+                        <label class="ml-auto flex items-center gap-1 cursor-pointer">
+                            <input type="checkbox" id="auto-scale-qty" checked> คำนวณปริมาณอัตโนมัติ
+                        </label>
+                    </div>
+                    <div class="col-span-full text-[10px] font-bold text-blue-600 uppercase mb-1 text-left">ราคาขายจริงสำหรับบันทึก (฿)</div>
+                    <div><label id="label-name-0" class="text-[10px] block text-gray-500">-</label><input id="price-0" type="number" class="w-full p-2 border rounded-lg font-bold"></div>
+                    <div><label id="label-name-1" class="text-[10px] block text-green-600">-</label><input id="price-1" type="number" class="w-full p-2 border rounded-lg font-bold"></div>
+                    <div><label id="label-name-2" class="text-[10px] block text-orange-600">-</label><input id="price-2" type="number" class="w-full p-2 border rounded-lg font-bold"></div>
+                    <div><label id="label-name-3" class="text-[10px] block text-blue-600">-</label><input id="price-3" type="number" class="w-full p-2 border rounded-lg font-bold"></div>
+                </div>
+
+                <div class="flex justify-between items-center p-4 bg-gray-900 text-white rounded-2xl">
+                    <div class="text-xl font-bold">ทุนปัจจุบัน: <span class="text-red-400">฿<span id="total-cost-text">0.00</span></span></div>
+                    <button id="btn-save-menu" onclick="saveMenu()" class="bg-blue-600 px-8 py-3 rounded-xl font-bold shadow-lg">💾 บันทึกเมนู</button>
+                </div>
+            </section>
+
+            <section class="smart-panel p-8 shadow-2xl">
+                <div class="flex justify-between items-center mb-6">
+                    <h2 class="text-2xl font-bold italic text-white">💎 Smart Simulator 2.0</h2>
+                    <div class="flex gap-2">
+                        <button id="btn-baht" onclick="setSimMode('baht')" class="px-4 py-2 rounded-xl bg-blue-600 text-xs font-bold">บาท</button>
+                        <button id="btn-percent" onclick="setSimMode('percent')" class="px-4 py-2 rounded-xl bg-white/10 text-xs font-bold">กำไร %</button>
+                    </div>
+                </div>
+                <div class="grid grid-cols-4 gap-2 mb-6">
+                    <div class="col-span-4 text-[10px] font-bold text-blue-300 uppercase mb-1">ตั้งค่าชื่อช่องทาง และ GP%</div>
+                    <div class="space-y-1"><input id="sim-name-0" onchange="updateSimAndSync()" class="w-full bg-white/5 border border-white/10 rounded p-1 text-[10px] text-center" value="หน้าร้าน"><input id="sim-gp-0" type="number" onchange="updateSimAndSync()" class="w-full bg-white/5 border border-white/10 rounded p-1 text-[10px] text-center text-blue-400" value="0"></div>
+                    <div class="space-y-1"><input id="sim-name-1" onchange="updateSimAndSync()" class="w-full bg-white/5 border border-white/10 rounded p-1 text-[10px] text-center" value="Grab"><input id="sim-gp-1" type="number" onchange="updateSimAndSync()" class="w-full bg-white/5 border border-white/10 rounded p-1 text-[10px] text-center text-blue-400" value="32"></div>
+                    <div class="space-y-1"><input id="sim-name-2" onchange="updateSimAndSync()" class="w-full bg-white/5 border border-white/10 rounded p-1 text-[10px] text-center" value="LM"><input id="sim-gp-2" type="number" onchange="updateSimAndSync()" class="w-full bg-white/5 border border-white/10 rounded p-1 text-[10px] text-center text-blue-400" value="30"></div>
+                    <div class="space-y-1"><input id="sim-name-3" onchange="updateSimAndSync()" class="w-full bg-white/5 border border-white/10 rounded p-1 text-[10px] text-center" value="Shopee"><input id="sim-gp-3" type="number" onchange="updateSimAndSync()" class="w-full bg-white/5 border border-white/10 rounded p-1 text-[10px] text-center text-blue-400" value="20"></div>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-8 mb-4">
+                    <div class="space-y-4">
+                        <label id="label-target" class="text-blue-300 text-[10px] font-bold uppercase">เป้าหมายกำไร (บาท)</label>
+                        <input id="target-val" type="number" value="40" oninput="calculateSim()" class="w-full bg-white/5 border border-white/20 text-white text-5xl p-4 rounded-2xl outline-none">
+                        <div class="grid grid-cols-2 gap-2">
+                            <button class="gp-btn bg-blue-600 p-2 rounded-lg text-[10px] font-bold border border-blue-400" onclick="selectChannel(0, this)" id="btn-sim-0">หน้าร้าน (0%)</button>
+                            <button class="gp-btn bg-white/5 p-2 rounded-lg text-[10px] font-bold" onclick="selectChannel(1, this)" id="btn-sim-1">Grab (32%)</button>
+                            <button class="gp-btn bg-white/5 p-2 rounded-lg text-[10px] font-bold" onclick="selectChannel(2, this)" id="btn-sim-2">LM (30%)</button>
+                            <button class="gp-btn bg-white/5 p-2 rounded-lg text-[10px] font-bold" onclick="selectChannel(3, this)" id="btn-sim-3">Shopee (20%)</button>
+                        </div>
+                    </div>
+                    <div class="bg-blue-500/10 p-6 rounded-3xl border border-blue-500/20 text-center flex flex-col justify-center">
+                        <div class="text-blue-300 text-[10px] uppercase font-bold mb-2">ราคาตั้งขายแนะนำ</div>
+                        <div class="text-6xl font-black text-green-400 mb-2">฿<span id="recommend-price">0.00</span></div>
+                        <div id="sim-net-profit" class="text-2xl font-bold text-cyan-400">กำไร: ฿0.00</div>
+                    </div>
+                </div>
+            </section>
+
+            <section class="card-custom p-6">
+                <div class="flex flex-col md:flex-row justify-between items-center mb-6 gap-4">
+                    <h2 class="text-xl font-bold text-gray-700">📂 ประวัติเมนู</h2>
+                    <div class="flex gap-2 w-full md:w-auto">
+                        <select id="filter-menu-cat" onchange="renderHistoryTable()" class="p-2 text-[10px] border rounded-lg bg-gray-50 outline-none"></select>
+                        <input id="search-history" type="text" oninput="renderHistoryTable()" placeholder="ค้นชื่อ..." class="p-2 text-[10px] border rounded-lg outline-none w-32">
+                    </div>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-xs text-left">
+                        <thead class="text-gray-400 uppercase text-[10px] border-b bg-gray-50">
+                            <tr><th class="py-3 px-2">ชื่อเมนู</th><th class="text-right px-2">ทุนปัจจุบัน</th><th class="text-center px-2">กำไรสุทธิ</th><th class="text-right px-2">ผลต่าง</th><th class="text-right px-2">จัดการ</th></tr>
+                        </thead>
+                        <tbody id="history-tbody"></tbody>
+                    </table>
+                </div>
+            </section>
+
+            <section class="card-custom p-8 border-t-4 border-purple-500 mb-6">
+                <h2 class="text-xl font-bold mb-6 flex items-center gap-2">📂 เครื่องมือ Import จาก Sheets</h2>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                    <div class="space-y-3">
+                        <h3 class="text-purple-600 font-bold text-sm">1. นำเข้าคลังวัตถุดิบ</h3>
+                        <p class="text-[10px] text-gray-400">คอลัมน์: ชื่อ, ราคา, ปริมาณ, หน่วย, หมวดหมู่</p>
+                        <textarea id="import-inv-text" rows="4" placeholder="วางข้อมูลวัตถุดิบที่นี่..." class="w-full p-4 border rounded-2xl text-xs outline-none focus:ring-2 focus:ring-purple-400 bg-gray-50 custom-scrollbar"></textarea>
+                        <button onclick="importInventoryFromText()" class="w-full bg-purple-600 text-white font-bold py-3 rounded-xl hover:bg-purple-700 shadow-md">นำเข้าวัตถุดิบ</button>
+                    </div>
+                    <div class="space-y-3">
+                        <h3 class="text-green-600 font-bold text-sm">2. นำเข้าข้อมูลเมนู</h3>
+                        <p class="text-[10px] text-gray-400">คอลัมน์: ชื่อเมนู, หมวดหมู่, ราคาขาย 1-4, วัตถุดิบ1, ปริมาณ1...</p>
+                        <textarea id="import-menu-text" rows="4" placeholder="วางข้อมูลเมนูที่นี่..." class="w-full p-4 border rounded-2xl text-xs outline-none focus:ring-2 focus:ring-green-400 bg-gray-50 custom-scrollbar"></textarea>
+                        <button onclick="importRecipesFromText()" class="w-full bg-green-600 text-white font-bold py-3 rounded-xl hover:bg-green-700 shadow-md">นำเข้าเมนู</button>
+                    </div>
+                </div>
+            </section>
+            
+            <section class="card-custom p-8 border-t-4 border-blue-500">
+                <h2 class="text-xl font-bold mb-6 flex items-center gap-2">📤 เครื่องมือ Export ข้อมูล (ดาวน์โหลด)</h2>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                    <div class="space-y-3">
+                        <h3 class="text-blue-600 font-bold text-sm">1. ดาวน์โหลดคลังวัตถุดิบ</h3>
+                        <p class="text-[10px] text-gray-400">ไฟล์ที่ได้สามารถนำไปแก้ไขใน Excel แล้ว Import กลับมาได้ทันที</p>
+                        <button onclick="exportInventory()" class="w-full bg-blue-100 text-blue-600 font-bold py-4 rounded-xl hover:bg-blue-200 border border-blue-200 shadow-sm flex items-center justify-center gap-2">
+                            <span>⬇️ ดาวน์โหลด (.xls)</span>
+                        </button>
+                    </div>
+                    <div class="space-y-3">
+                        <h3 class="text-blue-600 font-bold text-sm">2. ดาวน์โหลดข้อมูลเมนู</h3>
+                        <p class="text-[10px] text-gray-400">รวมราคาขายทั้ง 4 แบบ และสูตรการผลิตทั้งหมด</p>
+                        <button onclick="exportMenus()" class="w-full bg-blue-100 text-blue-600 font-bold py-4 rounded-xl hover:bg-blue-200 border border-blue-200 shadow-sm flex items-center justify-center gap-2">
+                            <span>⬇️ ดาวน์โหลด (.xls)</span>
+                        </button>
+                    </div>
+                </div>
+            </section>
+
+        </div>
+    </div>
+</div>
+
+<script>
+    const firebaseConfig = {
+        apiKey: "AIzaSyAfoOj8MVtzjT1FMDXtQhL-wTUbZYAOP7U",
+        authDomain: "smartfood-aod.firebaseapp.com",
+        databaseURL: "https://smartfood-aod-default-rtdb.asia-southeast1.firebasedatabase.app",
+        projectId: "smartfood-aod",
+        storageBucket: "smartfood-aod.firebasestorage.app",
+        messagingSenderId: "571594007361",
+        appId: "1:571594007361:web:02bb315bc8938f0d0137c0"
+    };
+    firebase.initializeApp(firebaseConfig);
+    const auth = firebase.auth();
+    const db = firebase.database();
+
+    let currentUser = null;
+    let currentStoreId = null;
+    let appData = { inventory: [], recipes: [], simConfig: null };
+    let currentRecipeItems = [];
+    let currentGP = 0;
+    let currentChannelIdx = 0;
+    let profitMode = 'baht';
+    let isCloning = false;
+    let originalPriceForClone = 0;
+    let originalItemsForClone = [];
+    let originalNameForClone = "";
+
+    const $ = id => document.getElementById(id);
+
+    auth.onAuthStateChanged(user => {
+        $('loading').classList.add('hidden-section');
+        if (user) { currentUser = user; showStoreSelection(); } 
+        else { 
+            $('auth-section').classList.remove('hidden-section'); 
+            $('store-section').classList.add('hidden-section');
+            $('app-section').classList.add('hidden-section');
+        }
+    });
+
+    async function handleLogin() {
+        const u = $('auth-username').value.trim(); const p = $('auth-pin').value.trim();
+        if(!u || p.length !== 4) return alert("ระบุ PIN 4 หลัก");
+        toggleLoading(true, "Logging in...");
+        try { await auth.signInWithEmailAndPassword(`${u.toLowerCase()}@smartfood.com`, p + "00"); } 
+        catch(e) { toggleLoading(false); alert("Login Failed!"); }
+    }
+
+    async function handleRegister() {
+        const u = $('auth-username').value.trim(); const p = $('auth-pin').value.trim();
+        if(!u || p.length !== 4) return alert("ระบุ PIN 4 หลัก");
+        toggleLoading(true, "Registering...");
+        try { await auth.createUserWithEmailAndPassword(`${u.toLowerCase()}@smartfood.com`, p + "00"); alert("สมัครสำเร็จ!"); } 
+        catch(e) { toggleLoading(false); alert("Register Failed!"); }
+    }
+
+    function showStoreSelection() {
+        $('auth-section').classList.add('hidden-section');
+        $('store-section').classList.remove('hidden-section'); 
+        $('app-section').classList.add('hidden-section');
+        db.ref(`users/${currentUser.uid}/stores`).on('value', snap => {
+            const list = $('store-list'); list.innerHTML = '';
+            const select = $('source-store-select'); select.innerHTML = '<option value="">-- เลือกร้านต้นฉบับ --</option>';
+            const stores = snap.val() || {};
+            Object.keys(stores).forEach(id => {
+                list.innerHTML += `<div onclick="enterStore('${id}', '${stores[id].name}')" class="card-custom p-6 border-l-8 border-blue-500 cursor-pointer hover:bg-blue-50 transition-all"><h4 class="font-bold text-xl text-slate-700">${stores[id].name}</h4><p class="text-[10px] text-gray-400 mt-1 uppercase tracking-widest">คลิกเพื่อจัดการ</p></div>`;
+                select.innerHTML += `<option value="${id}">${stores[id].name}</option>`;
+            });
+        });
+    }
+
+    async function createNewStore() {
+        const name = $('new-store-name').value.trim();
+        if(!name) return;
+        await db.ref(`users/${currentUser.uid}/stores`).push({ name, createdAt: firebase.database.ServerValue.TIMESTAMP });
+        $('new-store-name').value = '';
+    }
+
+    async function cloneStore() {
+        const newName = $('clone-store-name').value.trim();
+        const sourceId = $('source-store-select').value;
+        if(!newName || !sourceId) return alert("กรุณาระบุชื่อร้านใหม่และเลือกร้านต้นฉบับ");
+        toggleLoading(true, "กำลังดึงข้อมูลต้นฉบับ...");
+        try {
+            const sourceSnap = await db.ref(`data/${currentUser.uid}/${sourceId}`).once('value');
+            const sourceData = sourceSnap.val();
+            if(!sourceData) { toggleLoading(false); return alert("ร้านต้นฉบับไม่มีข้อมูล"); }
+            const newRef = db.ref(`users/${currentUser.uid}/stores`).push();
+            await newRef.set({ name: newName, createdAt: firebase.database.ServerValue.TIMESTAMP });
+            await db.ref(`data/${currentUser.uid}/${newRef.key}`).set(sourceData);
+            toggleLoading(false); alert("คัดลอกสำเร็จ!"); $('clone-store-name').value = '';
+        } catch(e) { toggleLoading(false); alert("Error Cloning Store"); }
+    }
+
+    function enterStore(id, name) {
+        currentStoreId = id;
+        $('header-shop-name').innerText = `| ${name}`;
+        $('store-section').classList.add('hidden-section'); $('app-section').classList.remove('hidden-section');
+        toggleLoading(true, "Cloud Syncing...");
+        db.ref(`data/${currentUser.uid}/${currentStoreId}`).on('value', snap => {
+            const remoteData = snap.val() || {};
+            appData.inventory = remoteData.inventory || [];
+            appData.recipes = remoteData.recipes || [];
+            appData.simConfig = remoteData.simConfig || null;
+            if(appData.simConfig) applySimConfigToUI(); else resetSimUI();
+            updateCategoryLists(); renderInventoryUI(); renderHistoryTable(); renderRecipeTable();
+            toggleLoading(false);
+        });
+    }
+
+    function syncDB() { if(currentStoreId) db.ref(`data/${currentUser.uid}/${currentStoreId}`).set(appData); }
+
+    function saveInventory() {
+        const id = $('inv-id').value;
+        const name = $('inv-name').value.trim();
+        const price = parseFloat($('inv-price').value); const size = parseFloat($('inv-size').value);
+        if (!name || isNaN(price)) return alert("ข้อมูลไม่ครบ");
+        const data = { id: id ? parseInt(id) : Date.now(), name, price, size, unit: $('inv-unit').value.trim(), category: $('inv-cat').value.trim(), costPerUnit: price/size };
+        if (id) { const idx = appData.inventory.findIndex(i => i.id == id); appData.inventory[idx] = data; } 
+        else { appData.inventory.push(data); }
+        syncDB(); cancelInvEdit();
+    }
+
+    function editInv(id) { 
+        const it = appData.inventory.find(i => i.id == id);
+        $('inv-id').value = it.id; $('inv-name').value = it.name; 
+        $('inv-price').value = it.price; $('inv-size').value = it.size; 
+        $('inv-unit').value = it.unit; $('inv-cat').value = it.category || '';
+        $('btn-inv-main').innerText = "อัปเดต"; 
+        $('btn-inv-cancel').classList.remove('hidden'); 
+    }
+
+    function cancelInvEdit() { 
+        $('inv-id').value = '';
+        ['inv-name','inv-price','inv-size','inv-unit','inv-cat'].forEach(f => $(f).value = ''); 
+        $('btn-inv-main').innerText = "บันทึกเข้าคลัง"; 
+        $('btn-inv-cancel').classList.add('hidden'); 
+    }
+
+    function renderInventoryUI() {
+        const list = $('inventory-list');
+        const searchTerm = $('search-inv').value.toLowerCase(); const catFilter = $('filter-inv-cat').value; list.innerHTML = ''; 
+        let filtered = appData.inventory.filter(it => it.name.toLowerCase().includes(searchTerm));
+        if (catFilter === 'none') filtered = filtered.filter(it => !it.category);
+        else if (catFilter !== 'all' && catFilter) filtered = filtered.filter(it => it.category === catFilter);
+        filtered.sort((a,b) => a.name.localeCompare(b.name, 'th')).forEach(it => {
+            list.innerHTML += `<div onclick="editInv(${it.id})" class="p-3 bg-white border border-gray-100 rounded-xl flex justify-between items-center cursor-pointer mb-2"><div><div class="flex items-center gap-2"><span class="text-sm font-bold text-gray-700">${it.name}</span>${it.category ? `<span class="badge-cat">${it.category}</span>` : ''}</div><div class="text-[10px] text-blue-500">฿${it.costPerUnit.toFixed(4)} / ${it.unit}</div></div><button onclick="event.stopPropagation(); deleteInv(${it.id})" class="text-gray-300 hover:text-red-500 px-2">✕</button></div>`;
+        });
+    }
+
+    function addIngToMenu() {
+        const id = $('selected-ing-id').value;
+        const qty = parseFloat($('input-qty').value); if(!id || isNaN(qty)) return;
+        currentRecipeItems.push({ id: parseInt(id), qty }); $('ing-search-input').value = ''; $('input-qty').value = ''; renderRecipeTable();
+    }
+
+    function renderRecipeTable() {
+        const tbody = $('menu-tbody');
+        tbody.innerHTML = ''; let total = 0;
+        currentRecipeItems.forEach((it, idx) => {
+            const ing = appData.inventory.find(i => i.id == it.id);
+            if (ing) {
+                const cost = ing.costPerUnit * it.qty; total += cost;
+                tbody.innerHTML += `<tr class="border-b"><td class="py-3 font-bold text-gray-700">${ing.name}</td><td class="text-right"><input type="number" step="0.001" value="${it.qty}" onchange="updateInlineQty(${idx}, this.value)" class="w-20 p-1 border rounded text-right font-bold text-blue-600 bg-yellow-50"></td><td class="text-right font-bold">฿${cost.toFixed(2)}</td><td class="text-center"><button onclick="currentRecipeItems.splice(${idx},1); renderRecipeTable()" class="text-red-300">✕</button></td></tr>`;
+            }
+        });
+        $('total-cost-text').innerText = total.toFixed(2); calculateSim();
+    }
+
+    function saveMenu() {
+        const name = $('menu-name').value.trim();
+        const editId = $('editing-recipe-id').value;
+        if (!name || currentRecipeItems.length === 0) return alert("ข้อมูลไม่ครบ");
+        if (isCloning && name === originalNameForClone) return alert("กรุณาเปลี่ยนชื่อเมนูโคลน");
+        const sellPrices = [0,1,2,3].map(i => parseFloat($(`price-${i}`).value) || 0);
+        const currentCost = parseFloat($('total-cost-text').innerText);
+        const menuData = { 
+            id: editId ? parseInt(editId) : Date.now(), 
+            name, category: $('menu-cat').value.trim(), items: [...currentRecipeItems], sellPrices, 
+            baseProfits: sellPrices.map((p, i) => { const gp = appData.simConfig ? appData.simConfig[i].gp : 0; return (p * (1 - gp/100)) - currentCost; }) 
+        };
+        if (editId && !isCloning) { const idx = appData.recipes.findIndex(r => r.id == editId); appData.recipes[idx] = menuData; } 
+        else { appData.recipes.push(menuData); }
+        syncDB(); alert("บันทึกเมนูสำเร็จ"); clearMenuUI();
+    }
+
+    function cloneMenu(id) {
+        const r = appData.recipes.find(it => it.id == id);
+        if(!r) return;
+        isCloning = true; originalNameForClone = r.name;
+        originalPriceForClone = r.sellPrices[0] || 0;
+        originalItemsForClone = JSON.parse(JSON.stringify(r.items));
+        clearMenuUI(); isCloning = true;
+        $('editing-recipe-id').value = ""; $('menu-name').value = r.name + " (Clone)"; $('menu-cat').value = r.category || "";
+        currentRecipeItems = JSON.parse(JSON.stringify(r.items));
+        r.sellPrices.forEach((p, i) => { if($(`price-${i}`)) $(`price-${i}`).value = p; });
+        $('clone-notice').classList.remove('hidden'); $('menu-section-card').classList.add('clone-active');
+        $('btn-save-menu').innerText = "✨ บันทึกเมนูโคลน";
+        renderRecipeTable();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    $('price-0').addEventListener('input', () => {
+        if (isCloning && $('auto-scale-qty').checked && originalPriceForClone > 0) {
+            const newPrice = parseFloat($('price-0').value) || 0;
+            const factor = newPrice / originalPriceForClone;
+            currentRecipeItems = originalItemsForClone.map(item => ({ ...item, qty: parseFloat((item.qty * factor).toFixed(3)) }));
+            renderRecipeTable();
+        }
+    });
+
+    function renderHistoryTable() {
+        const tbody = $('history-tbody'); const searchTerm = $('search-history').value.toLowerCase();
+        const catFilter = $('filter-menu-cat').value; tbody.innerHTML = '';
+        let filtered = appData.recipes.filter(r => r.name.toLowerCase().includes(searchTerm));
+        if (catFilter === 'none') filtered = filtered.filter(r => !r.category); 
+        else if (catFilter !== 'all' && catFilter) filtered = filtered.filter(r => r.category === catFilter);
+        filtered.sort((a,b) => a.name.localeCompare(b.name, 'th')).forEach(r => {
+            const currentCost = r.items.reduce((sum, it) => { const ing = appData.inventory.find(i => i.id == it.id); return sum + (ing ? ing.costPerUnit * it.qty : 0); }, 0);
+            const sellPrice = r.sellPrices[0] || 0;
+            const netProfit = sellPrice - currentCost;
+            const diff = netProfit - (r.baseProfits ? r.baseProfits[0] : 0);
+            const profitHTML = `฿${sellPrice.toFixed(2)} (<span class="${netProfit >= 0 ? 'text-green-600' : 'text-red-500'}">฿${netProfit.toFixed(2)}</span>)`;
+            const diffDisplay = Math.abs(diff) < 0.01 ? '' : `<span class="${diff >= 0 ? 'text-green-500' : 'text-red-400'}">${diff >= 0 ? '+' : ''}${diff.toFixed(2)}</span>`;
+            tbody.innerHTML += `<tr class="border-b hover:bg-gray-50"><td class="py-3 px-2"><div><div class="font-bold text-gray-700">${r.name}</div><div class="text-[10px] text-gray-400">${r.category || '-'}</div></div></td><td class="text-right px-2 font-bold">฿${currentCost.toFixed(2)}</td><td class="text-center px-2 font-bold">${profitHTML}</td><td class="text-right px-2 text-[10px] font-bold">${diffDisplay}</td><td class="text-right px-2"><div class="flex gap-1 justify-end"><button onclick="editMenu(${r.id})" class="bg-blue-50 text-blue-600 px-2 py-1 rounded">ใช้</button><button onclick="cloneMenu(${r.id})" class="bg-orange-50 text-orange-600 px-2 py-1 rounded">โคลน</button><button onclick="deleteMenu(${r.id})" class="text-gray-300 hover:text-red-500 px-1">✕</button></div></td></tr>`;
+        });
+    }
+
+    function updateCategoryLists() {
+        const invCats = [...new Set(appData.inventory.map(i => i.category).filter(Boolean))];
+        const menuCats = [...new Set(appData.recipes.map(r => r.category).filter(Boolean))];
+        const updateList = (id, list, addAll = true) => {
+            const el = $(id);
+            el.innerHTML = addAll ? '<option value="all">ทั้งหมด</option><option value="none">ไม่ระบุ</option>' : '';
+            list.sort().forEach(c => el.innerHTML += `<option value="${c}">${c}</option>`);
+        };
+        updateList('filter-inv-cat', invCats);
+        updateList('cat-list-inv', invCats, false);
+        updateList('filter-menu-cat', menuCats);
+        updateList('cat-list-menu', menuCats, false);
+        updateList('filter-ing-cat-menu', invCats);
+    }
+
+    function clearMenuUI() {
+        isCloning = false; $('clone-notice').classList.add('hidden'); $('menu-section-card').classList.remove('clone-active');
+        $('editing-recipe-id').value = ''; $('menu-name').value = ''; $('menu-cat').value = ''; 
+        currentRecipeItems = []; [0,1,2,3].forEach(i => $(`price-${i}`).value = '');
+        $('btn-save-menu').innerText = "💾 บันทึกเมนู"; renderRecipeTable();
+    }
+
+    function editMenu(id) {
+        clearMenuUI();
+        const r = appData.recipes.find(it => it.id == id); if(!r) return;
+        $('editing-recipe-id').value = r.id; $('menu-name').value = r.name; $('menu-cat').value = r.category || "";
+        currentRecipeItems = JSON.parse(JSON.stringify(r.items));
+        r.sellPrices.forEach((p, i) => { if($(`price-${i}`)) $(`price-${i}`).value = p; });
+        renderRecipeTable(); window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function deleteInv(id) { if(confirm('ลบวัตถุดิบ?')) { appData.inventory = appData.inventory.filter(i => i.id != id); syncDB(); } }
+    function deleteMenu(id) { if(confirm('ลบเมนู?')) { appData.recipes = appData.recipes.filter(r => r.id != id); syncDB(); } }
+    function updateInlineQty(idx, val) { currentRecipeItems[idx].qty = parseFloat(val) || 0; renderRecipeTable(); }
+
+    function showIngSuggestions() {
+        const input = $('ing-search-input');
+        const term = input.value.toLowerCase();
+        const cat = $('filter-ing-cat-menu').value;
+        const box = $('ing-suggestions');
+        box.innerHTML = '';
+        
+        let list = appData.inventory.filter(i => i.name.toLowerCase().includes(term));
+        if (cat !== 'all') list = (cat === 'none') ? list.filter(i => !i.category) : list.filter(i => i.category === cat);
+        
+        list.sort((a,b) => a.name.localeCompare(b.name, 'th'));
+
+        if (list.length > 0) {
+            box.classList.remove('hidden');
+            box.style.width = "80%";
+            list.forEach(i => {
+                box.innerHTML += `<div class="search-item py-2 px-4 text-sm" onclick="selectIng(${i.id}, '${i.name}')"><b>${i.name}</b> <span class="text-[9px] text-gray-400">(${i.unit})</span></div>`;
+            });
+        } else {
+            box.classList.add('hidden');
+        }
+    }
+
+    document.addEventListener('mousedown', function(event) {
+        const box = $('ing-suggestions');
+        const input = $('ing-search-input');
+        const filter = $('filter-ing-cat-menu');
+        if (!input.contains(event.target) && !box.contains(event.target) && !filter.contains(event.target)) {
+            box.classList.add('hidden');
+        }
+    });
+
+    function selectIng(id, name) { 
+        $('selected-ing-id').value = id; 
+        $('ing-search-input').value = name; 
+        $('ing-suggestions').classList.add('hidden'); 
+        $('input-qty').focus();
+    }
+
+    function setSimMode(m) {
+        profitMode = m;
+        $('btn-baht').className = m === 'baht' ? 'px-4 py-2 rounded-xl bg-blue-600 text-xs font-bold' : 'px-4 py-2 rounded-xl bg-white/10 text-xs font-bold';
+        $('btn-percent').className = m === 'percent' ? 'px-4 py-2 rounded-xl bg-blue-600 text-xs font-bold' : 'px-4 py-2 rounded-xl bg-white/10 text-xs font-bold';
+        $('label-target').innerText = m === 'baht' ? 'เป้าหมายกำไร (บาท)' : 'เป้าหมายกำไร (%)';
+        calculateSim();
+    }
+
+    function selectChannel(idx, btn) {
+        currentChannelIdx = idx;
+        document.querySelectorAll('.gp-btn').forEach(b => b.className = 'gp-btn bg-white/5 p-2 rounded-lg text-[10px] font-bold');
+        btn.className = 'gp-btn bg-blue-600 p-2 rounded-lg text-[10px] font-bold border border-blue-400';
+        currentGP = appData.simConfig ? appData.simConfig[idx].gp : [0,32,30,20][idx]; calculateSim();
+    }
+
+    function calculateSim() {
+        const cost = parseFloat($('total-cost-text').innerText) || 0; 
+        const target = parseFloat($('target-val').value) || 0;
+        let recommend = (profitMode === 'baht') ? (cost + target) / (1 - currentGP/100) : cost / (1 - (currentGP + target)/100);
+        $('recommend-price').innerText = recommend > 0 ? recommend.toLocaleString(undefined, {minimumFractionDigits:2, maximumFractionDigits:2}) : "0.00";
+        const netProfit = (recommend * (1 - currentGP/100)) - cost;
+        $('sim-net-profit').innerText = `กำไร: ฿${netProfit.toFixed(2)}`;
+    }
+
+    function applySimConfigToUI() {
+        appData.simConfig.forEach((c, i) => {
+            $(`sim-name-${i}`).value = c.name; $(`sim-gp-${i}`).value = c.gp; $(`btn-sim-${i}`).innerText = `${c.name} (${c.gp}%)`;
+            if($(`label-name-${i}`)) $(`label-name-${i}`).innerText = c.name;
+        });
+        currentGP = appData.simConfig[currentChannelIdx].gp; calculateSim();
+    }
+
+    function resetSimUI() {
+        const defaults = [{name:'หน้าร้าน', gp:0}, {name:'Grab', gp:32}, {name:'LM', gp:30}, {name:'Shopee', gp:20}];
+        defaults.forEach((c, i) => {
+            $(`sim-name-${i}`).value = c.name; $(`sim-gp-${i}`).value = c.gp; $(`btn-sim-${i}`).innerText = `${c.name} (${c.gp}%)`;
+            if($(`label-name-${i}`)) $(`label-name-${i}`).innerText = c.name;
+        });
+        currentGP = defaults[currentChannelIdx].gp; calculateSim();
+    }
+
+    function updateSimAndSync() {
+        const config = [];
+        for(let i=0; i<4; i++) { config.push({ name: $(`sim-name-${i}`).value, gp: parseFloat($(`sim-gp-${i}`).value) || 0 }); }
+        appData.simConfig = config; applySimConfigToUI(); syncDB();
+    }
+
+    function toggleLoading(s, t="") { $('loading').className = s ? 'loading-overlay' : 'hidden-section'; $('loading-text').innerText = t; }
+    function backToStores() { $('app-section').classList.add('hidden-section'); $('store-section').classList.remove('hidden-section'); currentStoreId = null; }
+    function logout() { auth.signOut(); }
+
+    /* --- ระบบ Import --- */
+    function importInventoryFromText() {
+        const text = $('import-inv-text').value.trim();
+        if (!text) return alert("กรุณาวางข้อมูลก่อน");
+        const lines = text.split('\n');
+        let count = 0;
+        lines.forEach(line => {
+            const cols = line.split('\t');
+            if (cols.length >= 3) {
+                const name = cols[0].trim();
+                const price = parseFloat(cols[1]);
+                const size = parseFloat(cols[2]);
+                const unit = cols[3] ? cols[3].trim() : 'หน่วย';
+                const cat = cols[4] ? cols[4].trim() : '';
+                if (name && !isNaN(price) && !isNaN(size)) {
+                    appData.inventory.push({ id: Date.now() + count, name, price, size, unit, category: cat, costPerUnit: price / size });
+                    count++;
+                }
+            }
+        });
+        if (count > 0) { syncDB(); $('import-inv-text').value = ''; alert(`นำเข้าวัตถุดิบสำเร็จ ${count} รายการ`); }
+    }
+
+    function importRecipesFromText() {
+        const text = $('import-menu-text').value.trim();
+        if (!text) return alert("กรุณาวางข้อมูลก่อน");
+        const lines = text.split('\n');
+        let count = 0;
+        lines.forEach(line => {
+            const cols = line.split('\t');
+            if (cols.length >= 8) {
+                const name = cols[0].trim();
+                const cat = cols[1].trim();
+                const sellPrices = [parseFloat(cols[2])||0, parseFloat(cols[3])||0, parseFloat(cols[4])||0, parseFloat(cols[5])||0];
+                const items = [];
+                for (let i = 6; i < cols.length; i += 2) {
+                    const ingName = cols[i] ? cols[i].trim() : null;
+                    const qty = parseFloat(cols[i+1]);
+                    if (ingName && !isNaN(qty)) {
+                        const ing = appData.inventory.find(inv => inv.name === ingName);
+                        if (ing) items.push({ id: ing.id, qty: qty });
+                    }
+                }
+                if (name && items.length > 0) {
+                    appData.recipes.push({ id: Date.now() + count, name, category: cat, items, sellPrices, baseProfits: sellPrices.map(p => 0) });
+                    count++;
+                }
+            }
+        });
+        if (count > 0) { syncDB(); $('import-menu-text').value = ''; alert(`นำเข้าเมนูสำเร็จ ${count} รายการ`); }
+    }
+
+    /* --- ระบบ Export (ใหม่) --- */
+    function exportInventory() {
+        // สร้างข้อมูลแบบ Tab-Separated
+        let content = "ชื่อวัตถุดิบ\tราคา\tปริมาณ\tหน่วย\tหมวดหมู่\n"; // Header (optional)
+        appData.inventory.forEach(i => {
+            content += `${i.name}\t${i.price}\t${i.size}\t${i.unit}\t${i.category || ''}\n`;
+        });
+        downloadFile(content, 'inventory_export.xls');
+    }
+
+    function exportMenus() {
+        let content = "ชื่อเมนู\tหมวดหมู่\tราคา1\tราคา2\tราคา3\tราคา4\tวัตถุดิบ1\tปริมาณ1\tวัตถุดิบ2\tปริมาณ2\tวัตถุดิบ3\tปริมาณ3\tวัตถุดิบ4\tปริมาณ4\tวัตถุดิบ5\tปริมาณ5\n"; 
+        appData.recipes.forEach(r => {
+            let line = `${r.name}\t${r.category || ''}\t${r.sellPrices[0]}\t${r.sellPrices[1]}\t${r.sellPrices[2]}\t${r.sellPrices[3]}`;
+            // เพิ่มวัตถุดิบต่อท้าย
+            r.items.forEach(item => {
+                const ing = appData.inventory.find(inv => inv.id === item.id);
+                if (ing) {
+                    line += `\t${ing.name}\t${item.qty}`;
+                }
+            });
+            content += line + "\n";
+        });
+        downloadFile(content, 'menu_export.xls');
+    }
+
+    function downloadFile(content, fileName) {
+        // ใส่ BOM (\uFEFF) เพื่อให้ Excel อ่านภาษาไทยออก
+        const blob = new Blob(['\uFEFF' + content], { type: 'application/vnd.ms-excel;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = fileName;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+    }
+</script>
+</body>
+</html>
